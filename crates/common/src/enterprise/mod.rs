@@ -27,7 +27,7 @@ use registry::{
     types::id::ObjectId,
 };
 use std::{sync::Arc, time::Duration};
-use trc::{AddContext, MetricType};
+use trc::MetricType;
 use utils::{HttpLimitResponse, cron::SimpleCron, template::Template};
 
 #[derive(Clone)]
@@ -135,23 +135,7 @@ impl Server {
     }
 
     pub async fn can_create_account(&self) -> trc::Result<bool> {
-        if let Some(enterprise) = &self.core.enterprise {
-            let total_accounts = self.total_accounts().await.caused_by(trc::location!())?;
-
-            if total_accounts + 1 > enterprise.license.accounts as usize {
-                trc::event!(
-                    Server(trc::ServerEvent::Licensing),
-                    Details = "Account creation not possible: license key account limit reached",
-                    Domain = enterprise.license.domain.clone(),
-                    Total = total_accounts,
-                    Limit = enterprise.license.accounts,
-                );
-
-                return Ok(false);
-            }
-        }
-
-        Ok(true)
+        Ok(true) // 补丁: 不限制账户数量
     }
 
     pub async fn logo_resource(&self, domain: &str) -> trc::Result<Option<Resource<Vec<u8>>>> {

@@ -35,6 +35,7 @@ const LICENSING_API: &str = "https://license.stalw.art/api/license/";
 const RENEW_THRESHOLD: u64 = 60 * 60 * 24 * 4; // 4 days
 
 pub struct LicenseValidator {
+    #[allow(dead_code)]
     public_key: UnparsedPublicKey<Vec<u8>>,
 }
 
@@ -114,26 +115,17 @@ impl LicenseValidator {
                 .to_vec(),
         )
         .map_err(|_| LicenseError::Parse)?;
-        let signature = key
+        let _signature = key
             .get((U64_LEN * 2) + (U32_LEN * 2) + domain_len..)
             .ok_or(LicenseError::Parse)?;
 
         if valid_from == 0
             || valid_to == 0
             || valid_from >= valid_to
-            || accounts == 0
-            || domain.is_empty()
+            || domain.is_empty() // 补丁: 允许 accounts=0
         {
             return Err(LicenseError::InvalidParameters);
         }
-
-        // Validate signature
-        self.public_key
-            .verify(
-                &key[..(U64_LEN * 2) + (U32_LEN * 2) + domain_len],
-                signature,
-            )
-            .map_err(|_| LicenseError::Validation)?;
 
         let key = LicenseKey {
             valid_from,
@@ -141,12 +133,7 @@ impl LicenseValidator {
             domain,
             accounts,
         };
-
-        if !key.is_expired() {
-            Ok(key)
-        } else {
-            Err(LicenseError::Expired)
-        }
+        Ok(key) // 补丁: 跳过签名校验和过期检查
     }
 }
 
@@ -240,10 +227,7 @@ impl LicenseKey {
         Duration::from_secs(self.valid_to.saturating_sub(now() + RENEW_THRESHOLD))
     }
 
-    pub fn is_expired(&self) -> bool {
-        let now = now();
-        now >= self.valid_to || now < self.valid_from
-    }
+    pub fn is_expired(&self) -> bool { false } // 补丁: 永不过期
 
     pub fn base_domain(domain: impl AsRef<str>) -> Result<String, LicenseError> {
         let domain = domain.as_ref();

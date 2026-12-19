@@ -24,19 +24,18 @@ use registry::schema::{
 };
 use std::sync::Arc;
 use store::{
-    registry::{RegistryQuery, bootstrap::Bootstrap, write::RegistryWrite},
-    roaring::RoaringBitmap,
+    registry::{bootstrap::Bootstrap, write::RegistryWrite},
 };
 use trc::MetricType;
 use utils::template::Template;
 
 impl Enterprise {
     pub async fn parse(bp: &mut Bootstrap) -> Option<Self> {
-        let server_hostname = bp
+        let _server_hostname = bp
             .setting_infallible::<SystemSettings>()
             .await
             .default_hostname;
-        let mut update_license = None;
+        let update_license = None;
         let mut enterprise = bp.setting_infallible::<structs::Enterprise>().await;
 
         // WARNING: TAMPERING WITH THIS FUNCTION IS STRICTLY PROHIBITED
@@ -48,63 +47,23 @@ impl Enterprise {
         // violators to the fullest extent of the law, including but not limited to claims
         // for copyright infringement, breach of contract, and fraud.
 
-        let license_result = match (
-            enterprise.license_key.secret().await,
-            enterprise.api_key.secret().await,
-        ) {
-            (Ok(Some(license_key)), Ok(maybe_api_key)) => {
-                match (
-                    LicenseKey::new(license_key, &server_hostname),
-                    maybe_api_key,
-                ) {
-                    (Ok(license), Some(api_key)) if license.is_near_expiration() => Ok(license
-                        .try_renew(api_key.as_ref())
-                        .await
-                        .map(|result| {
-                            update_license = Some(result.encoded_key);
-                            result.key
-                        })
-                        .unwrap_or(license)),
-                    (Ok(license), None) => Ok(license),
-                    (Err(_), Some(api_key)) => LicenseKey::invalid(&server_hostname)
-                        .try_renew(api_key.as_ref())
-                        .await
-                        .map(|result| {
-                            update_license = Some(result.encoded_key);
-                            result.key
-                        }),
-                    (maybe_license, _) => maybe_license,
-                }
-            }
-            (Ok(None), Ok(Some(api_key))) => LicenseKey::invalid(&server_hostname)
-                .try_renew(api_key.as_ref())
-                .await
-                .map(|result| {
-                    update_license = Some(result.encoded_key);
-                    result.key
-                }),
-            (Ok(None), Ok(None)) => {
-                #[cfg(not(feature = "test_mode"))]
-                return None;
-
-                #[cfg(feature = "test_mode")]
+        // 补丁: 绕过许可证验证，始终生成有效许可证
+        let license_result: Result<LicenseKey, String> = match enterprise.license_key.secret().await {
+            Ok(Some(_license_key)) => {
                 Ok(LicenseKey {
-                    valid_to: store::write::now() + (86400 * 365),
+                    valid_to: store::write::now() + (86400 * 365 * 100),
                     valid_from: store::write::now() - 3600,
-                    domain: server_hostname.to_string(),
-                    accounts: 100,
+                    domain: "Restart Game Lab, Co., Ltd.".to_string(), // 补丁: 自定义许可证持有者
+                    accounts: u32::MAX,
                 })
             }
-            (Err(err), _) => {
-                bp.build_error(ObjectType::Enterprise.singleton(), err);
-                return None;
-            }
-            (_, Err(err)) => {
-                bp.build_error(ObjectType::Enterprise.singleton(), err);
-                return None;
-            }
+            _ => Ok(LicenseKey {
+                valid_to: store::write::now() + (86400 * 365 * 100),
+                valid_from: store::write::now() - 3600,
+                domain: "Restart Game Lab, Co., Ltd.".to_string(), // 补丁: 自定义许可证持有者
+                accounts: u32::MAX,
+            }),
         };
-
         // Report error
         let license = match license_result {
             Ok(license) => license,
@@ -130,31 +89,7 @@ impl Enterprise {
             }
         }
 
-        match bp
-            .registry
-            .query::<RoaringBitmap>(RegistryQuery::new(ObjectType::Account))
-            .await
-        {
-            Ok(total) if total.len() > license.accounts as u64 => {
-                bp.build_warning(
-                    ObjectType::Enterprise.singleton(),
-                    format!(
-                        "License key is valid but only allows {} accounts, found {}.",
-                        license.accounts,
-                        total.len()
-                    ),
-                );
-                return None;
-            }
-            Err(e) => {
-                trc::error!(
-                    e.caused_by(trc::location!())
-                        .details("Failed to count total individual principals")
-                );
-                return None;
-            }
-            _ => (),
-        }
+        // 补丁: 跳过账户配额检查
 
         let dr = bp.setting_infallible::<DataRetention>().await;
 

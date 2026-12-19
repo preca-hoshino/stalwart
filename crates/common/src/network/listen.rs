@@ -24,6 +24,7 @@ use store::registry::bootstrap::Bootstrap;
 use tokio::{net::TcpStream, sync::watch, time::timeout};
 use tokio_rustls::server::TlsStream;
 use trc::{EventType, HttpEvent, ImapEvent, ManageSieveEvent, Pop3Event, SmtpEvent};
+#[cfg(not(target_env = "msvc"))]
 use utils::UnwrapFailure;
 
 impl Listener {

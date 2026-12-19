@@ -165,3 +165,24 @@
 4. 中文 schema 是否继续维护（建议另起独立 feature 分支，不与本次升级合并）。
 5. 共享 blob store：若启用 spam model，v1 的 final 迁移会覆盖它；本次原地升级不动 blob，不受影响。
 6. 老 x86_64 VM CPU 指令集（x86-64-v2）不满足时的应对。
+
+---
+
+## 9. 执行状态（2026-06 更新）
+
+已完成：
+- [x] `vendor/v0.16.27` = 上游 tag `v0.16.27` 干净基线（已推送）。
+- [x] `upgrade/v0.16.27` = 基线 + 许可证补丁（已推送，PR #12）。
+- [x] `cargo check` 通过（`enterprise` 与 OSS `rocks` 两种 feature 集）。
+- [x] schema 恢复上游原生机制：`resources/schema/schema.json.gz` + `schema.json.sha256`（哈希基于 gz 字节），`crates/http/src/api/mod.rs` 不再 gzip 解压。
+- [x] i18n 恢复上游（上游已自带 zh-CN）。
+- [x] ASN/Geo 默认 URL 无需再打补丁：v0.16.27 默认已是 `github.com/sapics/ip-location-db` 发布源。
+- [x] `suffixlist` crate 已不存在（上游重构，无需迁移）。
+- [x] `jmap/registry/get.rs` 本地修复（仅返回 500 缓存项）已被上游吸收，无需重放。
+- [x] `listen.rs`：`utils::UnwrapFailure` 导入加 `#[cfg(not(target_env = "msvc"))]`（MSVC 下消除 unused-import 警告）。
+- [x] 特性默认值：上游 v0.16.27 本身即 `default = ["rocks", "enterprise"]`，无需改动。
+
+待确认：
+- [ ] `logo_url` 仍在 v0.16.27 的 `x:Enterprise` schema 中（上游尚未拆分为 `x:Branding`），本地无需适配。
+- [ ] 内部版本号：基线已为上游 `0.16.27` 版本号体系，是否加 fork 标识（如 `-arts.1`）待定。
+- [ ] `master` 分支切换时机。

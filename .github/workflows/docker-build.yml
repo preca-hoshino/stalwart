@@ -7,7 +7,7 @@ name: "Docker (GHCR)"
 on:
   workflow_dispatch:
   push:
-    branches: ["upgrade/v0.16.27"]
+    branches: ["master", "upgrade/v0.16.27"]
     tags: ["v*.*.*"]
 
 env:

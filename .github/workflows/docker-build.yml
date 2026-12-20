@@ -39,7 +39,9 @@ jobs:
         with:
           registry: ghcr.io
           username: ${{ github.repository_owner }}
-          password: ${{ github.token }}
+          # GITHUB_TOKEN cannot push to a package that is not linked to this
+          # repository (denied: permission_denied: read_package), so use the PAT.
+          password: ${{ secrets.GHCR_PAT || github.token }}
 
       - name: Extract metadata
         id: meta

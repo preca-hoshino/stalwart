@@ -254,8 +254,8 @@ impl LicenseKey {
     }
 
     pub fn is_expired(&self) -> bool {
-        let now = now();
-        now >= self.valid_to || now < self.valid_from
+        // [fork patch] License expiry is not enforced.
+        false
     }
 
     pub fn base_domain(domain: impl AsRef<str>) -> Result<String, LicenseError> {

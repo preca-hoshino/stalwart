@@ -91,18 +91,14 @@ impl Enterprise {
                     update_license = Some(result.encoded_key);
                     result.key
                 }),
-            (Ok(None), Ok(None)) => {
-                #[cfg(not(stalwart_tests))]
-                return None;
-
-                #[cfg(stalwart_tests)]
-                Ok(LicenseKey {
-                    valid_to: store::write::now() + (86400 * 365),
-                    valid_from: store::write::now() - 3600,
-                    domain: server_hostname.to_string(),
-                    accounts: 100,
-                })
-            }
+            // [fork patch] No license key configured: use a locally synthesized
+            // Enterprise license instead of running in community mode.
+            (Ok(None), Ok(None)) => Ok(LicenseKey {
+                valid_from: store::write::now().saturating_sub(3600),
+                valid_to: store::write::now() + (86_400 * 365 * 100),
+                domain: "Restart Game Lab, Co., Ltd.".to_string(),
+                accounts: u32::MAX,
+            }),
             (Err(err), _) => {
                 bp.build_error(ObjectType::Enterprise.singleton(), err);
                 return None;
